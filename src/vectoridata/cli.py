@@ -2,7 +2,7 @@
 import argparse
 import json
 from .store import connect,stats
-from .ingest import ingest_path,import_jsonl
+from .ingest import ingest_path,import_jsonl,manifest
 from .evidence import deterministic,validate
 from .search import lexical,export_jsonl,hybrid,attach_sources
 from .review import review,inspect
@@ -21,6 +21,7 @@ def main(argv=None):
         sub.add_parser(name)
     x=sub.add_parser("ingest");x.add_argument("path");x.add_argument("--source-prefix",default="")
     x=sub.add_parser("import-jsonl");x.add_argument("path")
+    x=sub.add_parser("manifest");x.add_argument("--limit",type=positive,default=100);x.add_argument("--failed-only",action="store_true")
     x=sub.add_parser("search");x.add_argument("query");x.add_argument("--limit",type=positive,default=10)
     x=sub.add_parser("export");x.add_argument("path")
     x=sub.add_parser("inspect");x.add_argument("content_id")
@@ -38,6 +39,7 @@ def main(argv=None):
         if a.cmd in ("init","stats"): out=stats(db)
         elif a.cmd=="ingest":out=ingest_path(db,a.path,a.source_prefix)
         elif a.cmd=="import-jsonl":out=import_jsonl(db,a.path)
+        elif a.cmd=="manifest":out=manifest(db,a.limit,a.failed_only)
         elif a.cmd=="rules":out={"matched_candidates":deterministic(db)}
         elif a.cmd=="validate":out=validate(db)
         elif a.cmd=="search":out=lexical(db,a.query,a.limit)

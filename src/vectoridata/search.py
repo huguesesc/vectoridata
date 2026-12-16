@@ -15,6 +15,9 @@ def lexical(db,query,limit=10):
 
 def attach_sources(db,rows):
     for row in rows:
+        row["segments"]=[dict(r) for r in db.execute(
+            "SELECT kind,ordinal,start,end FROM segments WHERE content_id=? AND start<=? AND end>=? ORDER BY ordinal",
+            (row["content_id"],row["start"],row["end"]))]
         row["sources"]=[dict(r) for r in db.execute(
             "SELECT uri,kind,observed_at FROM sources WHERE content_id=? ORDER BY uri,kind",
             (row["content_id"],))]
@@ -40,7 +43,7 @@ def export_jsonl(db,path):
     p.parent.mkdir(parents=True,exist_ok=True)
     temp=p.with_name(p.name+".tmp")
     with temp.open("w",encoding="utf-8") as file:
-        for table in ("sources","passages","assertions","reviews"):
+        for table in ("sources","passages","assertions","reviews","segments"):
             for row in db.execute(f"SELECT * FROM {table} ORDER BY id"):
                 file.write(json.dumps({"record_type":table,**dict(row)},ensure_ascii=False)+"\n")
         for row in db.execute("SELECT id,raw_sha,parser FROM contents ORDER BY id"):

@@ -18,5 +18,5 @@ def inspect(db,content_id):
     c=db.execute("SELECT id,raw_sha,parser,text FROM contents WHERE id=?",(content_id,)).fetchone()
     if c is None:
         raise ValueError("Unknown content ID")
-    return {"content":dict(c),"sources":[dict(x) for x in db.execute("SELECT * FROM sources WHERE content_id=? ORDER BY id",(content_id,))],
+    return {"content":dict(c),"segments":[dict(x) for x in db.execute("SELECT * FROM segments WHERE content_id=? ORDER BY ordinal",(content_id,))],"sources":[dict(x) for x in db.execute("SELECT * FROM sources WHERE content_id=? ORDER BY id",(content_id,))],
       "assertions":[dict(x) for x in db.execute("SELECT a.* FROM assertions a JOIN passages p ON p.id=a.passage_id WHERE p.content_id=? ORDER BY a.start,a.id",(content_id,))]}

@@ -43,7 +43,23 @@ CREATE TABLE IF NOT EXISTS reviews(
  reviewer TEXT NOT NULL, decision TEXT NOT NULL CHECK(decision IN ('accepted','rejected','candidate')),
  reason TEXT NOT NULL, reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-PRAGMA user_version=2;
+CREATE TABLE IF NOT EXISTS segments(
+ id INTEGER PRIMARY KEY, content_id TEXT NOT NULL REFERENCES contents(id),
+ kind TEXT NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>0),
+ start INTEGER NOT NULL CHECK(start>=0), end INTEGER NOT NULL CHECK(end>=start),
+ UNIQUE(content_id,kind,ordinal)
+);
+CREATE TABLE IF NOT EXISTS ingest_manifest(
+ uri TEXT NOT NULL, kind TEXT NOT NULL, raw_sha TEXT NOT NULL, parser TEXT NOT NULL,
+ content_id TEXT REFERENCES contents(id), status TEXT NOT NULL CHECK(status IN ('done','failed')),
+ detail TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(uri,kind,raw_sha,parser)
+);
+CREATE INDEX IF NOT EXISTS idx_passages_content ON passages(content_id,start,end);
+CREATE INDEX IF NOT EXISTS idx_sources_content ON sources(content_id);
+CREATE INDEX IF NOT EXISTS idx_assertions_passage ON assertions(passage_id);
+CREATE INDEX IF NOT EXISTS idx_manifest_status ON ingest_manifest(status);
+PRAGMA user_version=3;
 """
 
 def connect(path):
@@ -54,7 +70,7 @@ def connect(path):
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2):
+    if version not in (0, 1, 2, 3):
         db.close()
         raise RuntimeError(f"Unsupported schema version {version}")
     db.executescript(SCHEMA)
@@ -62,6 +78,7 @@ def connect(path):
 
 def stats(db):
     result = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-              for t in ("contents","sources","passages","assertions","embeddings","jobs","reviews")}
+              for t in ("contents","sources","passages","assertions","embeddings","jobs","reviews","segments","ingest_manifest")}
     result["job_status"] = dict(db.execute("SELECT status,count(*) FROM jobs GROUP BY status"))
+    result["ingest_status"] = dict(db.execute("SELECT status,count(*) FROM ingest_manifest GROUP BY status"))
     return result

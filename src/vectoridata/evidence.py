@@ -23,7 +23,7 @@ RULES = {
     "title": r"(?im)^Title[ \t]*:[ \t]*([^\r\n]+)",
     "author": r"(?im)^Authors?[ \t]*:[ \t]*([^\r\n]+)",
     "publication_date": r"(?im)^Publication date[ \t]*:[ \t]*([^\r\n]+)",
-    "doi": r"(?i)\b10\.\d{4,9}/[-._;()/:A-Z0-9]+",
+    "doi_mention": r"(?i)\b10\.\d{4,9}/[-._;()/:A-Z0-9]+",
 }
 
 def deterministic(db):
@@ -34,7 +34,7 @@ def deterministic(db):
                 for m in re.finditer(pattern,p["text"]):
                     value = m.group(1).strip() if m.lastindex else m.group(0).rstrip(".,;")
                     try:
-                        record(db,p,"source_document",field,value,"explicit_metadata",m.group(0),"rules-v1")
+                        record(db,p,"source_document",field,value,"explicit_metadata",m.group(0),"rules-v2")
                         count+=1
                     except ValueError:
                         continue

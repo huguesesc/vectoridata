@@ -29,7 +29,27 @@ class TextHTML(HTMLParser):
         if not self.hidden:
             self.parts.append(data)
 
-def parse(raw, suffix):
+def parser_version(suffix):
+    if suffix == ".pdf":
+        import pypdf
+        return "pypdf-pages-v2:"+pypdf.__version__
+    if suffix in {".html",".htm"}:
+        return "html-basic-v1"
+    return "utf8-v1"
+
+def join_pages(pages):
+    parts,segments=[],[]
+    offset=0
+    for ordinal,page in enumerate(pages,1):
+        if ordinal>1:
+            parts.append("\n\n")
+            offset+=2
+        segments.append(("page",ordinal,offset,offset+len(page)))
+        parts.append(page)
+        offset+=len(page)
+    return "".join(parts),segments
+
+def parse_structured(raw, suffix):
     if suffix == ".pdf":
         import io
         try:
@@ -38,14 +58,19 @@ def parse(raw, suffix):
         except ImportError as exc:
             raise RuntimeError("Install vectoridata[pdf] for PDF support") from exc
         reader = PdfReader(io.BytesIO(raw))
-        return "\n\n".join(page.extract_text() or "" for page in reader.pages), "pypdf:"+pypdf.__version__
+        text,segments=join_pages(page.extract_text() or "" for page in reader.pages)
+        return text, "pypdf-pages-v2:"+pypdf.__version__, segments
     text = raw.decode("utf-8-sig", errors="strict")
     if suffix in {".html",".htm"}:
         parser = TextHTML()
         parser.feed(text)
         parser.close()
-        return "".join(parser.parts), "html-basic-v1"
-    return text, "utf8-v1"
+        return "".join(parser.parts), "html-basic-v1", []
+    return text, "utf8-v1", []
+
+def parse(raw,suffix):
+    text,version,_=parse_structured(raw,suffix)
+    return text,version
 
 def spans(text, size=1600, overlap=200):
     if not 0 <= overlap < size:
@@ -63,7 +88,7 @@ def spans(text, size=1600, overlap=200):
             break
         start = max(start+1,end-overlap)
 
-def add(db, raw, text, parser, uri, kind):
+def add(db, raw, text, parser, uri, kind, segments=None):
     if not isinstance(uri,str) or not uri.strip() or not isinstance(kind,str) or not kind.strip():
         raise ValueError("source and kind must be nonempty strings")
     raw_sha = digest(raw)
@@ -73,30 +98,67 @@ def add(db, raw, text, parser, uri, kind):
                               (cid,raw,raw_sha,parser,text)).rowcount
         db.execute("INSERT OR IGNORE INTO sources(uri,kind,content_id) VALUES(?,?,?)",(uri,kind,cid))
         if inserted:
-            for start,end in spans(text):
-                pid = digest(f"{cid}:{start}:{end}".encode())
-                part = text[start:end]
-                db.execute("INSERT INTO passages VALUES(?,?,?,?,?)",(pid,cid,start,end,part))
-                db.execute("INSERT INTO passage_fts VALUES(?,?)",(pid,part))
+            regions=segments or []
+            previous=0
+            for segment_kind,ordinal,start,end in regions:
+                if not previous<=start<=end<=len(text):
+                    raise ValueError("Invalid segment boundaries")
+                db.execute("INSERT INTO segments(content_id,kind,ordinal,start,end) VALUES(?,?,?,?,?)",
+                           (cid,segment_kind,ordinal,start,end))
+                previous=end
+            boundaries=[(s[2],s[3]) for s in regions] if regions else [(0,len(text))]
+            for begin,finish in boundaries:
+                for a,b in spans(text[begin:finish]):
+                    start,end=begin+a,begin+b
+                    pid = digest(f"{cid}:{start}:{end}".encode())
+                    part = text[start:end]
+                    db.execute("INSERT INTO passages VALUES(?,?,?,?,?)",(pid,cid,start,end,part))
+                    db.execute("INSERT INTO passage_fts VALUES(?,?)",(pid,part))
+        db.execute("""INSERT INTO ingest_manifest(uri,kind,raw_sha,parser,content_id,status,detail)
+          VALUES(?,?,?,?,?,'done',NULL) ON CONFLICT(uri,kind,raw_sha,parser) DO UPDATE SET
+          content_id=excluded.content_id,status='done',detail=NULL,updated_at=CURRENT_TIMESTAMP""",
+          (uri,kind,raw_sha,parser,cid))
     return cid
+
+def manifest_failure(db,uri,kind,raw_sha,parser,error):
+    with db:
+        db.execute("""INSERT INTO ingest_manifest(uri,kind,raw_sha,parser,status,detail)
+          VALUES(?,?,?,?,'failed',?) ON CONFLICT(uri,kind,raw_sha,parser) DO UPDATE SET
+          status='failed',detail=excluded.detail,updated_at=CURRENT_TIMESTAMP""",
+          (uri,kind,raw_sha,parser,str(error)[:1000]))
+
+def manifest(db,limit=100,failed_only=False):
+    return [dict(r) for r in db.execute(
+        "SELECT * FROM ingest_manifest WHERE (?=0 OR status='failed') ORDER BY updated_at DESC,uri,raw_sha LIMIT ?",
+        (int(failed_only),limit))]
 
 def ingest_path(db, root, prefix=""):
     root = Path(root)
     if not root.exists():
         raise FileNotFoundError(root)
     files = [root] if root.is_file() else sorted(root.rglob("*"))
-    result = {"ingested":0,"errors":[]}
+    result = {"ingested":0,"skipped":0,"errors":[]}
     for path in files:
         if path.is_symlink() or not path.is_file() or path.suffix.lower() not in SUFFIXES:
             continue
+        relative = path.name if root.is_file() else path.relative_to(root).as_posix()
+        uri=prefix+relative
+        suffix=path.suffix.lower()
+        kind="webpage" if suffix in {".html",".htm"} else "document"
+        raw_sha,version="unreadable","unavailable:"+suffix
         try:
-            raw = path.read_bytes()
-            text, parser = parse(raw,path.suffix.lower())
-            relative = path.name if root.is_file() else path.relative_to(root).as_posix()
-            kind = "webpage" if path.suffix.lower() in {".html",".htm"} else "document"
-            add(db,raw,text,parser,prefix+relative,kind)
-            result["ingested"] += 1
+            raw=path.read_bytes()
+            raw_sha=digest(raw)
+            version=parser_version(suffix)
+            if db.execute("SELECT 1 FROM ingest_manifest WHERE uri=? AND kind=? AND raw_sha=? AND parser=? AND status='done'",
+                          (uri,kind,raw_sha,version)).fetchone():
+                result["skipped"]+=1
+                continue
+            text,parser,segments=parse_structured(raw,suffix)
+            add(db,raw,text,parser,uri,kind,segments)
+            result["ingested"]+=1
         except Exception as exc:
+            manifest_failure(db,uri,kind,raw_sha,version,exc)
             result["errors"].append({"source":str(path),"error":str(exc)})
     return result
 

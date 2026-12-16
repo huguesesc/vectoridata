@@ -8,3 +8,5 @@
 - Initial synthetic regression tests. No real corpus or GPU benchmark yet.
 
 - Added explicit review history, content inspection, source-linked retrieval and reciprocal rank fusion; prioritise unattempted local jobs before retries.
+
+- Schema v3: page segments, ingestion manifest, incremental file skip, page-linked search, DOI mention classification and real PDF smoke fixture.

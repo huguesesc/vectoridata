@@ -18,7 +18,7 @@ Import pre-collected webpages (UTF-8 JSONL, each row has text and source; option
 ```sh
 vectoridata --db workspace/corpus.sqlite import-jsonl examples/webpages.jsonl
 ```
-Ingest walks supported files (.txt, .md, .html, .htm, .pdf); PDF requires `pip install -e ".[pdf]"`. Source paths are stored relative to ingestion root; use --source-prefix to distinguish datasets. Plain text offsets are Unicode character indices into the stored parsed text, not byte offsets into PDF/HTML. PDF page boundaries are not yet represented. JSONL text is stored as supplied, not reconstructed HTML.
+Ingest walks supported files (.txt, .md, .html, .htm, .pdf); PDF requires `pip install -e ".[pdf]"`. Source paths are stored relative to ingestion root; use --source-prefix to distinguish datasets. Plain text offsets are Unicode character indices into the stored parsed text, not byte offsets into PDF/HTML. PDF page boundaries are represented for newly ingested PDFs. JSONL text is stored as supplied, not reconstructed HTML.
 
 ## Optional model workflows
 Install embedding dependencies: `pip install -e ".[embeddings]"`. Obtain a model locally yourself, then:
@@ -52,3 +52,11 @@ vectoridata --db workspace/corpus.sqlite review 1 accepted --reviewer analyst --
 vectoridata --db workspace/corpus.sqlite hybrid-search "agricultural productivity" --model /path/to/bge-m3 --revision my-local-snapshot
 ```
 The review command records an explicit analyst decision; the software does not authenticate reviewer identities or itself establish entailment. Hybrid search combines lexical and dense rank lists using reciprocal rank fusion. Search results include source URIs.
+
+### Incremental ingestion and PDF provenance
+```sh
+vectoridata ingest examples
+vectoridata ingest examples
+vectoridata manifest --failed-only
+```
+The second ingestion skips unchanged files after hashing bytes. Changed files create new versions, failures remain inspectable. PDF parsing with pypdf now preserves one-based page segments (including blank pages), and chunks never cross page boundaries. Existing v0.1 PDF records are retained; reingest originals for page-aware versions. DOI strings extracted by rules-v2 are mentions, not authoritative document identifiers. No OCR yet.

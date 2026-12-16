@@ -27,3 +27,6 @@ Create the research knowledge base and a tested ingestion/search baseline. Then 
 
 ## Sprint 01 checkpoint
 Implemented on main: research archive, dependency-free CLI and schema, UTF-8/HTML/JSONL ingestion, optional pypdf, lexical retrieval, basic candidate extraction, exact character anchors, JSONL export, optional local embedding and LLM adapters, explicit review history and rank-fusion retrieval. CI added for Linux/Windows. M0/M1 remain open until tests are confirmed; M2–M5 are partially prototyped, not complete. Next: page-aware parsing, deterministic ingestion manifest, model-adapter tests with local checkpoints, and a real stratified benchmark.
+
+## Sprint 02 — first ingestion milestone
+Prior sprint CI passed all four OS/Python combinations. Added schema v3, page-aware PDF provenance, parser-versioned ingestion manifest, unchanged-file skip, failure reporting, search page anchors, and PDF tests. Existing records are preserved; reingest PDFs for new parser identity. Next: typed extraction profiles, retry budgets and evaluation; M2 remains open pending OCR, HTML and Office adapters.
