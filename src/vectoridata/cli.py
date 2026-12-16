@@ -4,7 +4,8 @@ import json
 from .store import connect,stats
 from .ingest import ingest_path,import_jsonl
 from .evidence import deterministic,validate
-from .search import lexical,export_jsonl
+from .search import lexical,export_jsonl,hybrid,attach_sources
+from .review import review,inspect
 
 def positive(value):
     n=int(value)
@@ -22,7 +23,9 @@ def main(argv=None):
     x=sub.add_parser("import-jsonl");x.add_argument("path")
     x=sub.add_parser("search");x.add_argument("query");x.add_argument("--limit",type=positive,default=10)
     x=sub.add_parser("export");x.add_argument("path")
-    for name in ("embed","semantic-search"):
+    x=sub.add_parser("inspect");x.add_argument("content_id")
+    x=sub.add_parser("review");x.add_argument("assertion_id",type=positive);x.add_argument("decision",choices=["accepted","rejected","candidate"]);x.add_argument("--reviewer",required=True);x.add_argument("--reason",required=True)
+    for name in ("embed","semantic-search","hybrid-search"):
         x=sub.add_parser(name);x.add_argument("--model",required=True);x.add_argument("--revision",required=True)
         x.add_argument("--device",default="cpu",choices=["cpu","cuda"])
         if name=="embed":x.add_argument("--batch-size",type=positive,default=16)
@@ -38,13 +41,20 @@ def main(argv=None):
         elif a.cmd=="rules":out={"matched_candidates":deterministic(db)}
         elif a.cmd=="validate":out=validate(db)
         elif a.cmd=="search":out=lexical(db,a.query,a.limit)
-        elif a.cmd=="export":export_jsonl(db,a.path);out={"export":a.path}
+        elif a.cmd=="export":
+            from pathlib import Path
+            if Path(a.path).resolve()==Path(a.db).resolve():
+                raise ValueError("Export path must not be the database")
+            export_jsonl(db,a.path);out={"export":a.path}
+        elif a.cmd=="inspect":out=inspect(db,a.content_id)
+        elif a.cmd=="review":out=review(db,a.assertion_id,a.decision,a.reviewer,a.reason)
+        elif a.cmd=="hybrid-search":out=hybrid(db,a.query,a.model,a.revision,a.device,a.limit)
         elif a.cmd=="embed":
             from .vectors import embed
             out={"embedded":embed(db,a.model,a.revision,a.device,a.batch_size)}
         elif a.cmd=="semantic-search":
             from .vectors import semantic
-            out=semantic(db,a.query,a.model,a.revision,a.device,a.limit)
+            out=attach_sources(db,semantic(db,a.query,a.model,a.revision,a.device,a.limit))
         elif a.cmd=="extract":
             from .local import extract
             out=extract(db,a.endpoint,a.model,a.limit)

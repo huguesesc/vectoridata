@@ -32,7 +32,8 @@ def extract(db,endpoint,model,limit=10):
     version="local-v1:"+endpoint+":"+model
     rows=db.execute("""SELECT p.* FROM passages p WHERE NOT EXISTS
       (SELECT 1 FROM jobs j WHERE j.passage_id=p.id AND j.extractor=? AND j.status='done')
-      ORDER BY p.id LIMIT ?""",(version,limit)).fetchall()
+      ORDER BY EXISTS(SELECT 1 FROM jobs j WHERE j.passage_id=p.id AND j.extractor=?),p.id
+      LIMIT ?""",(version,version,limit)).fetchall()
     result={"done":0,"failed":0,"rejected_claims":0}
     for p in rows:
         try:

@@ -24,3 +24,6 @@ Keep raw data and derived records separate; store competing assertions, not sile
 
 ## Current sprint
 Create the research knowledge base and a tested ingestion/search baseline. Then add optional model adapters and evaluation. Status is tracked in subsequent commits.
+
+## Sprint 01 checkpoint
+Implemented on main: research archive, dependency-free CLI and schema, UTF-8/HTML/JSONL ingestion, optional pypdf, lexical retrieval, basic candidate extraction, exact character anchors, JSONL export, optional local embedding and LLM adapters, explicit review history and rank-fusion retrieval. CI added for Linux/Windows. M0/M1 remain open until tests are confirmed; M2–M5 are partially prototyped, not complete. Next: page-aware parsing, deterministic ingestion manifest, model-adapter tests with local checkpoints, and a real stratified benchmark.

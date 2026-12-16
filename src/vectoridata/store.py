@@ -38,7 +38,12 @@ CREATE TABLE IF NOT EXISTS jobs(
  status TEXT NOT NULL CHECK(status IN ('done','failed')), detail TEXT,
  PRIMARY KEY(passage_id,extractor)
 );
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS reviews(
+ id INTEGER PRIMARY KEY, assertion_id INTEGER NOT NULL REFERENCES assertions(id),
+ reviewer TEXT NOT NULL, decision TEXT NOT NULL CHECK(decision IN ('accepted','rejected','candidate')),
+ reason TEXT NOT NULL, reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+PRAGMA user_version=2;
 """
 
 def connect(path):
@@ -49,7 +54,7 @@ def connect(path):
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1):
+    if version not in (0, 1, 2):
         db.close()
         raise RuntimeError(f"Unsupported schema version {version}")
     db.executescript(SCHEMA)
@@ -57,6 +62,6 @@ def connect(path):
 
 def stats(db):
     result = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-              for t in ("contents","sources","passages","assertions","embeddings","jobs")}
+              for t in ("contents","sources","passages","assertions","embeddings","jobs","reviews")}
     result["job_status"] = dict(db.execute("SELECT status,count(*) FROM jobs GROUP BY status"))
     return result

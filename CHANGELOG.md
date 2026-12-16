@@ -6,3 +6,5 @@
 - Candidate rule extraction, exact evidence offsets, JSONL export.
 - Optional local dense embeddings and loopback LLM extraction.
 - Initial synthetic regression tests. No real corpus or GPU benchmark yet.
+
+- Added explicit review history, content inspection, source-linked retrieval and reciprocal rank fusion; prioritise unattempted local jobs before retries.

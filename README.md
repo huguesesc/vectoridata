@@ -42,3 +42,13 @@ This extracts evidence-anchored claims, not verified classifications. Only loopb
 - [Changelog](CHANGELOG.md)
 
 Core is intentionally independent of model frameworks. DocETL, GROBID, Docling, GLiNER, LangExtract and LanceDB integrations are planned, not installed or required. 
+
+## Evidence review and hybrid search
+```sh
+vectoridata --db workspace/corpus.sqlite rules
+vectoridata --db workspace/corpus.sqlite validate
+vectoridata --db workspace/corpus.sqlite inspect CONTENT_ID
+vectoridata --db workspace/corpus.sqlite review 1 accepted --reviewer analyst --reason "Checked attribution and evidence"
+vectoridata --db workspace/corpus.sqlite hybrid-search "agricultural productivity" --model /path/to/bge-m3 --revision my-local-snapshot
+```
+The review command records an explicit analyst decision; the software does not authenticate reviewer identities or itself establish entailment. Hybrid search combines lexical and dense rank lists using reciprocal rank fusion. Search results include source URIs.

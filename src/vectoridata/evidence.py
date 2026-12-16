@@ -20,9 +20,9 @@ def record(db, passage, subject, predicate, value, modality, quote, extractor):
        (passage["id"],subject,predicate,value,modality,quote,start,end,extractor))
 
 RULES = {
-    "title": r"(?im)^Title\s*:\s*([^\r\n]+)",
-    "author": r"(?im)^Authors?\s*:\s*([^\r\n]+)",
-    "publication_date": r"(?im)^Publication date\s*:\s*([^\r\n]+)",
+    "title": r"(?im)^Title[ \t]*:[ \t]*([^\r\n]+)",
+    "author": r"(?im)^Authors?[ \t]*:[ \t]*([^\r\n]+)",
+    "publication_date": r"(?im)^Publication date[ \t]*:[ \t]*([^\r\n]+)",
     "doi": r"(?i)\b10\.\d{4,9}/[-._;()/:A-Z0-9]+",
 }
 
