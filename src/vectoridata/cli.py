@@ -1,0 +1,54 @@
+"""Command-line entrypoint."""
+import argparse
+import json
+from .store import connect,stats
+from .ingest import ingest_path,import_jsonl
+from .evidence import deterministic,validate
+from .search import lexical,export_jsonl
+
+def positive(value):
+    n=int(value)
+    if n<=0:
+        raise argparse.ArgumentTypeError("must be positive")
+    return n
+
+def main(argv=None):
+    p=argparse.ArgumentParser(prog="vectoridata")
+    p.add_argument("--db",default="workspace/corpus.sqlite")
+    sub=p.add_subparsers(dest="cmd",required=True)
+    for name in ("init","stats","rules","validate"):
+        sub.add_parser(name)
+    x=sub.add_parser("ingest");x.add_argument("path");x.add_argument("--source-prefix",default="")
+    x=sub.add_parser("import-jsonl");x.add_argument("path")
+    x=sub.add_parser("search");x.add_argument("query");x.add_argument("--limit",type=positive,default=10)
+    x=sub.add_parser("export");x.add_argument("path")
+    for name in ("embed","semantic-search"):
+        x=sub.add_parser(name);x.add_argument("--model",required=True);x.add_argument("--revision",required=True)
+        x.add_argument("--device",default="cpu",choices=["cpu","cuda"])
+        if name=="embed":x.add_argument("--batch-size",type=positive,default=16)
+        else:
+            x.add_argument("query");x.add_argument("--limit",type=positive,default=10)
+    x=sub.add_parser("extract");x.add_argument("--endpoint",default="http://127.0.0.1:8080/v1/chat/completions");x.add_argument("--model",required=True);x.add_argument("--limit",type=positive,default=10)
+    a=p.parse_args(argv)
+    db=connect(a.db)
+    try:
+        if a.cmd in ("init","stats"): out=stats(db)
+        elif a.cmd=="ingest":out=ingest_path(db,a.path,a.source_prefix)
+        elif a.cmd=="import-jsonl":out=import_jsonl(db,a.path)
+        elif a.cmd=="rules":out={"matched_candidates":deterministic(db)}
+        elif a.cmd=="validate":out=validate(db)
+        elif a.cmd=="search":out=lexical(db,a.query,a.limit)
+        elif a.cmd=="export":export_jsonl(db,a.path);out={"export":a.path}
+        elif a.cmd=="embed":
+            from .vectors import embed
+            out={"embedded":embed(db,a.model,a.revision,a.device,a.batch_size)}
+        elif a.cmd=="semantic-search":
+            from .vectors import semantic
+            out=semantic(db,a.query,a.model,a.revision,a.device,a.limit)
+        elif a.cmd=="extract":
+            from .local import extract
+            out=extract(db,a.endpoint,a.model,a.limit)
+        print(json.dumps(out,ensure_ascii=True,indent=2))
+        return int(isinstance(out,dict) and bool(out.get("errors") or out.get("invalid_anchors") or out.get("failed")))
+    finally:
+        db.close()

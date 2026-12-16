@@ -1,0 +1,44 @@
+# VectoriData
+Local-first, evidence-grounded corpus intelligence for research publications and collected webpages.
+
+**Version 0.1.0 — early engineering baseline, not a production release.** Python 3.10+; core requires only the standard library and SQLite FTS5. Optional PDF and embedding adapters. No corpus data is uploaded or tracked by Git. Model-generated assertions remain candidates, not verified facts.
+
+## Quickstart (PowerShell or Linux/macOS)
+```sh
+python -m pip install -e .
+vectoridata --db workspace/corpus.sqlite init
+vectoridata --db workspace/corpus.sqlite ingest examples
+vectoridata --db workspace/corpus.sqlite stats
+vectoridata --db workspace/corpus.sqlite search "agricultural productivity"
+vectoridata --db workspace/corpus.sqlite export workspace/export.jsonl
+python -m unittest discover -s tests -v
+```
+
+Import pre-collected webpages (UTF-8 JSONL, each row has text and source; optional kind):
+```sh
+vectoridata --db workspace/corpus.sqlite import-jsonl examples/webpages.jsonl
+```
+Ingest walks supported files (.txt, .md, .html, .htm, .pdf); PDF requires `pip install -e ".[pdf]"`. Source paths are stored relative to ingestion root; use --source-prefix to distinguish datasets. Plain text offsets are Unicode character indices into the stored parsed text, not byte offsets into PDF/HTML. PDF page boundaries are not yet represented. JSONL text is stored as supplied, not reconstructed HTML.
+
+## Optional model workflows
+Install embedding dependencies: `pip install -e ".[embeddings]"`. Obtain a model locally yourself, then:
+```sh
+vectoridata --db workspace/corpus.sqlite embed --model /path/to/bge-m3 --revision my-local-snapshot
+vectoridata --db workspace/corpus.sqlite semantic-search "public finance" --model /path/to/bge-m3 --revision my-local-snapshot
+```
+No model downloads by default; local path required. Exact cosine scan is deliberately a baseline, not a large-scale ANN index. CPU default; use --device cuda explicitly. Model revision must identify the actual immutable model snapshot.
+
+For local inference, start an OpenAI-compatible llama.cpp server on loopback. Then:
+```sh
+vectoridata --db workspace/corpus.sqlite extract --model local-4b --endpoint http://127.0.0.1:8080/v1/chat/completions --limit 10
+```
+This extracts evidence-anchored claims, not verified classifications. Only loopback endpoints are accepted; no remote fallback. The server must already be running. Do not expose it publicly.
+
+## Project map
+- [ROADMAP](ROADMAP.md)
+- [Research archive](research/README.md)
+- [Architecture and contracts](docs/ARCHITECTURE.md)
+- [Benchmark plan](docs/BENCHMARK.md)
+- [Changelog](CHANGELOG.md)
+
+Core is intentionally independent of model frameworks. DocETL, GROBID, Docling, GLiNER, LangExtract and LanceDB integrations are planned, not installed or required. 
