@@ -30,3 +30,5 @@ Implemented on main: research archive, dependency-free CLI and schema, UTF-8/HTM
 
 ## Sprint 02 — first ingestion milestone
 Prior sprint CI passed all four OS/Python combinations. Added schema v3, page-aware PDF provenance, parser-versioned ingestion manifest, unchanged-file skip, failure reporting, search page anchors, and PDF tests. Existing records are preserved; reingest PDFs for new parser identity. Next: typed extraction profiles, retry budgets and evaluation; M2 remains open pending OCR, HTML and Office adapters.
+
+- Sprint 02 continued: schema v4, typed general/publication/institution and custom extraction profiles, model/prompt/profile fingerprint, bounded retries, atomic claim writes, runnable exact-match gold evaluation. These are local baseline mechanisms; routing, calibration, GLiNER and real-model benchmarks remain open.

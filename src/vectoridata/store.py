@@ -59,7 +59,13 @@ CREATE INDEX IF NOT EXISTS idx_passages_content ON passages(content_id,start,end
 CREATE INDEX IF NOT EXISTS idx_sources_content ON sources(content_id);
 CREATE INDEX IF NOT EXISTS idx_assertions_passage ON assertions(passage_id);
 CREATE INDEX IF NOT EXISTS idx_manifest_status ON ingest_manifest(status);
-PRAGMA user_version=3;
+CREATE TABLE IF NOT EXISTS job_attempts(
+ passage_id TEXT NOT NULL REFERENCES passages(id), extractor TEXT NOT NULL,
+ attempts INTEGER NOT NULL CHECK(attempts>=0),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(passage_id,extractor)
+);
+PRAGMA user_version=4;
 """
 
 def connect(path):
@@ -70,7 +76,7 @@ def connect(path):
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3):
+    if version not in (0, 1, 2, 3, 4):
         db.close()
         raise RuntimeError(f"Unsupported schema version {version}")
     db.executescript(SCHEMA)
@@ -78,7 +84,7 @@ def connect(path):
 
 def stats(db):
     result = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-              for t in ("contents","sources","passages","assertions","embeddings","jobs","reviews","segments","ingest_manifest")}
+              for t in ("contents","sources","passages","assertions","embeddings","jobs","reviews","segments","ingest_manifest","job_attempts")}
     result["job_status"] = dict(db.execute("SELECT status,count(*) FROM jobs GROUP BY status"))
     result["ingest_status"] = dict(db.execute("SELECT status,count(*) FROM ingest_manifest GROUP BY status"))
     return result

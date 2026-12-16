@@ -33,6 +33,9 @@ def main(argv=None):
         else:
             x.add_argument("query");x.add_argument("--limit",type=positive,default=10)
     x=sub.add_parser("extract");x.add_argument("--endpoint",default="http://127.0.0.1:8080/v1/chat/completions");x.add_argument("--model",required=True);x.add_argument("--limit",type=positive,default=10)
+    x.add_argument("--profile",default="general");x.add_argument("--revision",default="unversioned");x.add_argument("--max-attempts",type=positive,default=3)
+    sub.add_parser("profiles")
+    x=sub.add_parser("evaluate");x.add_argument("gold");x.add_argument("--extractor");x.add_argument("--status",choices=["candidate","accepted","rejected","all"],default="candidate")
     a=p.parse_args(argv)
     db=connect(a.db)
     try:
@@ -59,8 +62,14 @@ def main(argv=None):
             out=attach_sources(db,semantic(db,a.query,a.model,a.revision,a.device,a.limit))
         elif a.cmd=="extract":
             from .local import extract
-            out=extract(db,a.endpoint,a.model,a.limit)
+            out=extract(db,a.endpoint,a.model,a.limit,a.profile,a.revision,a.max_attempts)
+        elif a.cmd=="profiles":
+            from .profiles import BUILTINS,load_profile
+            out={name:load_profile(name) for name in BUILTINS}
+        elif a.cmd=="evaluate":
+            from .evaluation import evaluate
+            out=evaluate(db,a.gold,a.extractor,a.status)
         print(json.dumps(out,ensure_ascii=True,indent=2))
-        return int(isinstance(out,dict) and bool(out.get("errors") or out.get("invalid_anchors") or out.get("failed")))
+        return int(isinstance(out,dict) and bool(out.get("errors") or out.get("invalid_anchors") or out.get("failed") or out.get("exhausted")))
     finally:
         db.close()

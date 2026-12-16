@@ -1,7 +1,7 @@
 # VectoriData
 Local-first, evidence-grounded corpus intelligence for research publications and collected webpages.
 
-**Version 0.1.0 — early engineering baseline, not a production release.** Python 3.10+; core requires only the standard library and SQLite FTS5. Optional PDF and embedding adapters. No corpus data is uploaded or tracked by Git. Model-generated assertions remain candidates, not verified facts.
+**Version 0.2.0 — early engineering baseline, not a production release.** Python 3.10+; core requires only the standard library and SQLite FTS5. Optional PDF and embedding adapters. No corpus data is uploaded or tracked by Git. Model-generated assertions remain candidates, not verified facts.
 
 ## Quickstart (PowerShell or Linux/macOS)
 ```sh
@@ -60,3 +60,13 @@ vectoridata ingest examples
 vectoridata manifest --failed-only
 ```
 The second ingestion skips unchanged files after hashing bytes. Changed files create new versions, failures remain inspectable. PDF parsing with pypdf now preserves one-based page segments (including blank pages), and chunks never cross page boundaries. Existing v0.1 PDF records are retained; reingest originals for page-aware versions. DOI strings extracted by rules-v2 are mentions, not authoritative document identifiers. No OCR yet.
+
+## Configurable extraction and evaluation
+```sh
+vectoridata profiles
+vectoridata extract --model local-4b --revision pinned-gguf-sha --profile publication --max-attempts 3
+vectoridata extract --model local-4b --revision pinned-gguf-sha --profile institution
+vectoridata extract --model local-4b --revision pinned-gguf-sha --profile examples/custom-profile.json
+vectoridata evaluate examples/gold.jsonl --extractor rules-v2
+```
+Profiles restrict predicates and describe their meaning. Each model task is fingerprinted by prompt, profile, endpoint, model and caller-supplied revision; changing the revision intentionally starts new jobs. Empty successful responses are not failures, while invalid claims roll back the entire passage. Exhausted jobs can be retried by explicitly increasing the attempt cap. Evaluation uses only predicates exhaustively labelled in each gold row, normalised exact matching, and unique content versions. The provided gold data are synthetic, not an accuracy benchmark.

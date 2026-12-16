@@ -1,0 +1,9 @@
+{
+  "name": "economic-methods",
+  "description": "Extract explicitly stated empirical methods and data sources of the current publication.",
+  "fields": {
+    "methodology": "Research method actually used, not merely cited.",
+    "data_source": "Dataset used in the analysis.",
+    "observation_period": "Period covered by the observations, not publication year."
+  }
+}
