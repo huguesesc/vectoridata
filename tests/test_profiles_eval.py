@@ -43,5 +43,10 @@ class ProfilesTests(unittest.TestCase):
             self.assertEqual(report["micro"]["tp"],1)
             self.assertEqual(report["micro"]["fn"],1)
             self.assertAlmostEqual(report["micro"]["f1"],2/3)
+            duplicate={"source":"a","predicates":["title"],"claims":[gold["claims"][0], dict(gold["claims"][0])]}
+            p.write_text(json.dumps(duplicate), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate normalised"):
+                evaluate(self.db, p)
+            p.write_text(json.dumps(gold), encoding="utf-8")
             add(self.db,b"new","new","test","a","document")
             with self.assertRaises(ValueError):evaluate(self.db,p)

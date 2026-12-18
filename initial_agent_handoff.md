@@ -1,6 +1,9 @@
 # VectoriData — senior developer handoff
 Date: 2026-12-18. Repository: https://github.com/huguesesc/vectoridata.git. Branch main. Code baseline before this handoff: 5bd4aebec221bf76b08a33026ce312a9bfe60b11 (v0.2.0, schema v4). Fetch current HEAD before editing; preserve concurrent changes.
 
+## Status after the 2026-12-18 audit
+CI is red because GitHub never assigns a runner. The check annotation on runs 49865714513, 49865976333, 50281128546 and 50281134612 is: recent account payments have failed or the spending limit needs to be increased. There are no job logs (404) because no step started. The last green run is 49852256860 at eb29222, all four matrix cells. Local `python -m unittest discover -s tests -v` and the CLI smoke pass. v0.2.1 records that diagnosis, namespace source URIs, migration and fixture regression tests, and a roadmap with measured gates. The next build is ingestion anchors and a 1,000-file throughput baseline (ROADMAP iteration I1), after the owner restores Actions billing if GitHub confirmation is required.
+
 ## Mission
 Build a general-purpose local-first corpus intelligence engine for large collections of research publications and previously collected webpage text. Extract bibliographic metadata (title, author, publisher, date, topics, geographic roles), institutional activities, attributed statements and contextual relationships with exact source evidence. Enable multilingual search, structured exports and later quantitative research. Initial use case African policy research; do not hardcode FERDI taxonomy or private corpus. Target 8 GB VRAM / 32 GB RAM Windows laptop; CPU fallbacks. 
 

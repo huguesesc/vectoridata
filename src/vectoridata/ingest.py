@@ -10,6 +10,30 @@ SUFFIXES = {".txt", ".md", ".html", ".htm", ".pdf"}
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
+def namespace_uri(prefix, relative):
+    """Join a dataset namespace and a relative path without aliasing names.
+
+    Empty prefix keeps the relative path. A prefix that already ends in '/' or ':'
+    stays as written. Any other prefix gains a '/' separator, so the namespace
+    ``set`` plus ``report.txt`` is ``set/report.txt`` and cannot collide with a
+    file whose path is ``setreport.txt``. Backslashes are normalised. Control
+    characters, absolute paths and ``.`` / ``..`` segments are rejected.
+    """
+    if not isinstance(prefix, str) or not isinstance(relative, str):
+        raise ValueError("source prefix and path must be strings")
+    prefix = prefix.strip().replace("\\", "/")
+    relative = relative.strip().replace("\\", "/")
+    if any(ord(char) < 32 or ord(char) == 127 for char in prefix + relative):
+        raise ValueError("source identity must not contain control characters")
+    if not relative or relative.startswith("/"):
+        raise ValueError("relative source path must be nonempty and not absolute")
+    parts = [part for part in (*prefix.split("/"), *relative.split("/")) if part]
+    if any(part in {".", ".."} for part in parts):
+        raise ValueError("source identity must not contain dot segments")
+    if prefix and prefix[-1] not in "/:":
+        prefix += "/"
+    return prefix + relative
+
 class TextHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -142,7 +166,11 @@ def ingest_path(db, root, prefix=""):
         if path.is_symlink() or not path.is_file() or path.suffix.lower() not in SUFFIXES:
             continue
         relative = path.name if root.is_file() else path.relative_to(root).as_posix()
-        uri=prefix+relative
+        try:
+            uri = namespace_uri(prefix, relative)
+        except ValueError as exc:
+            result["errors"].append({"source": str(path), "error": str(exc)})
+            continue
         suffix=path.suffix.lower()
         kind="webpage" if suffix in {".html",".htm"} else "document"
         raw_sha,version="unreadable","unavailable:"+suffix

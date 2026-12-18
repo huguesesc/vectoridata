@@ -1,4 +1,11 @@
 # Changelog
+## 0.2.1 — CI diagnosis, source namespaces, measurable gates
+- GitHub Actions runs since 49865714513 fail before a runner starts. The check annotation is an account spending limit or a failed payment, which matches the empty step list and the missing logs. The last green run remains 49852256860 at eb29222. Local unittest and the CLI smoke pass on Python 3.12.
+- Workflow calls `python -m vectoridata`, searches the fixture token `agricultural`, runs the synthetic gold evaluation, sets a 15 minute job timeout, and keeps `fail-fast` off.
+- Filesystem source prefixes are namespaces. `set` plus `report.txt` is stored as `set/report.txt`, so a prefix cannot alias another file name. Backslashes are normalised. Control characters, absolute paths and dot segments are rejected.
+- Regression coverage for namespace identity, reopen-and-skip, schema v2 migration with FTS still answering, duplicate normalised gold rows, and the synthetic examples contract (including accent folding and the absence of stemming).
+- Roadmap, architecture and benchmark notes now carry iteration gates for accuracy, traceability, memory, VRAM and throughput. No new model-quality claim.
+
 ## 0.2.0 — provenance and extraction profiles
 - Page-aware PDF parsing, incremental manifests, typed local tasks and evaluation.
 
