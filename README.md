@@ -1,7 +1,7 @@
 # VectoriData
 Local-first, evidence-grounded corpus intelligence for research publications and collected webpages.
 
-**Version 0.2.0 — early engineering baseline, not a production release.** Python 3.10+; core requires only the standard library and SQLite FTS5. Optional PDF and embedding adapters. No corpus data is uploaded or tracked by Git. Model-generated assertions remain candidates, not verified facts.
+**Version 0.2.1 — early engineering baseline, not a production release.** Python 3.10+; core requires only the standard library and SQLite FTS5. Optional PDF and embedding adapters. No corpus data is uploaded or tracked by Git. Model-generated assertions remain candidates, not verified facts.
 
 ## Quickstart (PowerShell or Linux/macOS)
 ```sh
@@ -14,11 +14,15 @@ vectoridata --db workspace/corpus.sqlite export workspace/export.jsonl
 python -m unittest discover -s tests -v
 ```
 
+If the `vectoridata` script is not on `PATH`, the same commands work as `python -m vectoridata`. CI uses that form on Ubuntu and Windows, Python 3.10 and 3.12. A job that fails in a couple of seconds with no steps is the GitHub account spending limit or a failed payment; the test suite is not what stopped it. See the roadmap for the run that last went green.
+
 Import pre-collected webpages (UTF-8 JSONL, each row has text and source; optional kind):
 ```sh
 vectoridata --db workspace/corpus.sqlite import-jsonl examples/webpages.jsonl
 ```
-Ingest walks supported files (.txt, .md, .html, .htm, .pdf); PDF requires `pip install -e ".[pdf]"`. Source paths are stored relative to ingestion root; use --source-prefix to distinguish datasets. Plain text offsets are Unicode character indices into the stored parsed text, not byte offsets into PDF/HTML. PDF page boundaries are represented for newly ingested PDFs. JSONL text is stored as supplied, not reconstructed HTML.
+Ingest walks supported files (.txt, .md, .html, .htm, .pdf); PDF requires `pip install -e ".[pdf]"`. Source paths are stored relative to the ingestion root. `--source-prefix` is a dataset namespace: a prefix without a trailing `/` or `:` gains a `/`, so `--source-prefix africa` stores `africa/report.txt` and cannot collide with a file named `africareport.txt`. A prefix may end in `:` (`dataset:report.txt`). Backslashes are stored as `/`. Absolute paths, control characters and `.` or `..` segments are rejected. Plain text offsets are Unicode character indices into the stored parsed text, not byte offsets into PDF/HTML. PDF page boundaries are represented for newly ingested PDFs. JSONL text and its `source` field are stored as supplied, not reconstructed HTML.
+
+Lexical search uses SQLite FTS5 `unicode61`. Accents fold (`Senegal` matches `Sénégal`). Words are not stemmed (`agriculture` does not match `agricultural`).
 
 ## Optional model workflows
 Install embedding dependencies: `pip install -e ".[embeddings]"`. Obtain a model locally yourself, then:

@@ -1,3 +1,8 @@
+# Hosted jobs fail immediately, with no runner and no step logs, when the
+# GitHub account spending limit is exhausted or a payment has failed. That
+# annotation is an account setting. The last green run is 49852256860
+# (eb29222). fail-fast stays off so a later platform-specific failure remains
+# visible once runners are assigned again.
 name: Core tests
 on:
   push:
@@ -6,6 +11,7 @@ permissions:
   contents: read
 jobs:
   core:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -19,9 +25,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[pdf]"
       - run: python -m unittest discover -s tests -v
-      - run: vectoridata --db workspace/test.sqlite ingest examples
-      - run: vectoridata --db workspace/test.sqlite import-jsonl examples/webpages.jsonl
-      - run: vectoridata --db workspace/test.sqlite rules
-      - run: vectoridata --db workspace/test.sqlite validate
-      - run: vectoridata --db workspace/test.sqlite search agriculture
-      - run: vectoridata --db workspace/test.sqlite export workspace/export.jsonl
+      - run: python -m vectoridata --db workspace/test.sqlite ingest examples
+      - run: python -m vectoridata --db workspace/test.sqlite import-jsonl examples/webpages.jsonl
+      - run: python -m vectoridata --db workspace/test.sqlite rules
+      - run: python -m vectoridata --db workspace/test.sqlite validate
+      # The fixture says "agricultural", which unicode61 does not stem to "agriculture".
+      - run: python -m vectoridata --db workspace/test.sqlite search agricultural
+      - run: python -m vectoridata --db workspace/test.sqlite evaluate examples/gold.jsonl --extractor rules-v2
+      - run: python -m vectoridata --db workspace/test.sqlite export workspace/export.jsonl

@@ -41,7 +41,10 @@ def evaluate(db,path,extractor=None,status="candidate"):
             gold=row["claims"]
             if not isinstance(gold,list):
                 raise ValueError(f"Line {i}: claims must be list")
-            expected={key(claim) for claim in gold}
+            keys=[key(claim) for claim in gold]
+            if len(keys)!=len(set(keys)):
+                raise ValueError(f"Line {i}: duplicate normalised gold claims")
+            expected=set(keys)
             # A gold row is exhaustive only for its declared predicates.
             predicates=row.get("predicates")
             if not isinstance(predicates,list) or not predicates or not all(isinstance(p,str) and p.strip() for p in predicates):
